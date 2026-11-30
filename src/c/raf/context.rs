@@ -17,6 +17,8 @@ use super::trampoline::{IoShim, MerkleShim, RngShim};
 
 pub(crate) const AEGIS_RAF_CREATE: u8 = 0x01;
 pub(crate) const AEGIS_RAF_TRUNCATE: u8 = 0x02;
+const AEGIS_RAF_CHUNK_MIN: u32 = 1024;
+const AEGIS_RAF_CHUNK_MAX: u32 = 1 << 20;
 
 #[repr(C)]
 #[repr(align(64))]
@@ -234,6 +236,7 @@ impl<A: Algorithm> RafBuilder<A> {
     ///
     /// Only applies when creating a file; when opening, the chunk size is taken
     /// from the file header. Defaults to 65536 bytes.
+    /// Must be a multiple of 16 between 1024 and 1048576, or [`create`](RafBuilder::create) fails with [`Error::InvalidArgument`].
     pub fn chunk_size(mut self, size: u32) -> Self {
         self.chunk_size = size;
         self
@@ -272,6 +275,11 @@ impl<A: Algorithm> RafBuilder<A> {
         ensure_init();
 
         let chunk_size = self.chunk_size;
+        if !(AEGIS_RAF_CHUNK_MIN..=AEGIS_RAF_CHUNK_MAX).contains(&chunk_size)
+            || !chunk_size.is_multiple_of(16)
+        {
+            return Err(Error::InvalidArgument("invalid chunk size"));
+        }
         let scratch_size = unsafe { A::ffi_scratch_size(chunk_size) };
         let scratch = ScratchBuf::new(scratch_size);
         let scratch_ffi = scratch.as_ffi();

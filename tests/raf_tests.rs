@@ -461,3 +461,20 @@ fn large_multi_chunk_write() {
 
     cleanup(&path);
 }
+
+struct NullIo;
+
+impl raf::RafIo for NullIo {
+    fn read_at(&mut self, _buf: &mut [u8], _offset: u64) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+    fn write_at(&mut self, _buf: &[u8], _offset: u64) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+    fn get_size(&mut self) -> std::io::Result<u64> {
+        Ok(0)
+    }
+    fn set_size(&mut self, _size: u64) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+}
